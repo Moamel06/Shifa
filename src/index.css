@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-arabic: "Noto Naskh Arabic", "Traditional Arabic", "Geeza Pro", serif;
+
+  --color-emerald-deep: #022c22;
+  --color-emerald-primary: #065f46;
+  --color-emerald-bright: #059669;
+  --color-gold-warm: #d97706;
+  --color-gold-light: #f59e0b;
+  --color-gold-soft: #fef3c7;
+  --color-ivory: #faf9f5;
+  --color-ivory-muted: #f2efe7;
+  --color-surface-dark: #0d1c17;
+  --color-surface-dark-elevated: #142821;
+  --color-surface-dark-border: #213e34;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #faf9f5;
+    color: #1c2420;
+    transition: background-color 0.25s ease, color 0.25s ease;
+    min-height: 100vh;
+  }
+
+  .dark body {
+    background-color: #091410;
+    color: #f3f1ea;
+  }
+}
+
+/* Arabic typography with generous vertical breathing room for Tashkeel (vowel marks) */
+.arabic-text {
+  font-family: var(--font-arabic);
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 2.15;
+  padding-top: 0.15em;
+  padding-bottom: 0.2em;
+  overflow: visible;
+  font-feature-settings: "liga" 1, "mark" 1, "mkmk" 1;
+}
+
+.arabic-inline {
+  font-family: var(--font-arabic);
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 1.9;
+  font-feature-settings: "liga" 1, "mark" 1, "mkmk" 1;
+}
+
+/* Subtle Islamic geometric pattern overlay */
+.geo-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23d97706' stroke-width='0.75' stroke-opacity='0.14'%3E%3Cpath d='M30 4l7.5 18.5L56 30l-18.5 7.5L30 56l-7.5-18.5L4 30l18.5-7.5z'/%3E%3Cpath d='M30 11l13.4 5.6L50 30l-5.6 13.4L30 50l-13.4-5.6L11 30l5.6-13.4z'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.dark .geo-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23fbbf24' stroke-width='0.7' stroke-opacity='0.11'%3E%3Cpath d='M30 4l7.5 18.5L56 30l-18.5 7.5L30 56l-7.5-18.5L4 30l18.5-7.5z'/%3E%3Cpath d='M30 11l13.4 5.6L50 30l-5.6 13.4L30 50l-13.4-5.6L11 30l5.6-13.4z'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* 3D Flashcard Flip — Grid stacking ensures container always matches the taller face */
+.flip-card-container {
+  perspective: 1200px;
+}
+
+.flip-card-inner {
+  display: grid;
+  width: 100%;
+  min-height: 380px;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-card-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+}
+
+/* Wrong PIN Shake Animation */
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+
+.animate-shake {
+  animation: shake-x 0.38s ease-in-out;
+}
+
+/* Subtle Pop / Enter */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Speaking pulse wave */
+@keyframes speak-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.12); opacity: 0.85; }
+}
+
+.animate-speak {
+  animation: speak-pulse 0.9s ease-in-out infinite;
+}
+
+/* XP Float badge */
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(8px) scale(0.92); }
+  20% { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  80% { opacity: 1; transform: translateY(-16px) scale(1); }
+  100% { opacity: 0; transform: translateY(-26px) scale(0.96); }
+}
+
+.animate-float-up {
+  animation: float-up 1.2s ease-out forwards;
+}
+
+/* Clean custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(6, 95, 70, 0.25);
+  border-radius: 999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(245, 158, 11, 0.28);
+}
