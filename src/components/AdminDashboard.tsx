@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -7,14 +7,18 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Download,
   Flame,
+  Info,
   Lock,
   LockOpen,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   Trash2,
   Unlock,
+  Upload,
   XCircle,
 } from 'lucide-react';
 import { LEVELS } from '../data/levels';
@@ -31,6 +35,8 @@ import { SpeakerButton } from './SpeakerButton';
 
 interface AdminDashboardProps {
   state: PersistedUserState;
+  onRefresh: () => void;
+  onImportState: (imported: PersistedUserState) => void;
   onToggleDemoUnlockAll: () => void;
   onToggleLevelManualUnlock: (levelId: number) => void;
   onAdvanceWeek: () => void;
@@ -42,6 +48,8 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   state,
+  onRefresh,
+  onImportState,
   onToggleDemoUnlockAll,
   onToggleLevelManualUnlock,
   onAdvanceWeek,
@@ -53,6 +61,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [expandedQuizId, setExpandedQuizId] = useState<string | null>(null);
   const [mistakeFilter, setMistakeFilter] = useState<'all' | 'open' | 'resolved'>('all');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `shifa-voortgang-${dateStamp}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setSyncNotice('Voortgang geëxporteerd als JSON-bestand.');
+  };
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as PersistedUserState;
+        if (!parsed || typeof parsed !== 'object' || typeof parsed.xp !== 'number') {
+          setSyncNotice('Ongeldig voortgangsbestand.');
+          return;
+        }
+        onImportState(parsed);
+        setSyncNotice('Voortgang succesvol geïmporteerd!');
+      } catch {
+        setSyncNotice('Kon het JSON-bestand niet lezen.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   const rank = getRankForXp(state.xp);
   const currentLevel = Math.min(LEVELS.length, state.masteredLevels.length + 1);
@@ -101,12 +146,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onRefresh();
+                setSyncNotice('Gegevens ververst uit deze browser.');
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2.5 text-xs font-bold text-white ring-1 ring-white/25 hover:bg-white/25 transition-all cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Vernieuwen</span>
+            </button>
+            <button
+              type="button"
+              onClick={onBackToApp}
+              className="inline-flex items-center justify-center rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-emerald-950 hover:bg-amber-300 transition-all cursor-pointer"
+            >
+              Bekijk als leerling
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Local Storage Info & Backup Strip */}
+      <section className="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/75 px-4 py-3.5 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
+        <div className="flex items-start gap-2.5">
+          <Info className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div>
+            <p className="font-bold">
+              Lokale opslag actief (live synchroon tussen tabbladen in dezelfde browser)
+            </p>
+            <p className="opacity-85 mt-0.5">
+              Omdat deze app zonder database op GitHub Pages draait, worden quizscores alleen in de browser van de leerling opgeslagen. Test of kijk je vanaf een <strong>ander apparaat of andere browser</strong>? Gebruik <strong>Exporteer / Importeer</strong> of koppel later Supabase/Firebase voor automatische cloudsync.
+            </p>
+            {syncNotice && (
+              <p className="mt-1 font-bold text-emerald-700 dark:text-emerald-300">
+                {syncNotice}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
           <button
             type="button"
-            onClick={onBackToApp}
-            className="inline-flex items-center justify-center rounded-xl bg-white/15 px-4 py-2.5 text-xs font-bold text-white ring-1 ring-white/25 hover:bg-white/25 transition-all cursor-pointer"
+            onClick={handleExport}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-[#142821] dark:text-amber-200 cursor-pointer"
           >
-            Bekijk als leerling
+            <Download className="h-3.5 w-3.5" />
+            <span>Exporteer</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-[#142821] dark:text-amber-200 cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>Importeer</span>
           </button>
         </div>
       </section>

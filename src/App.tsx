@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AppShell } from './components/AppShell';
 import { DashboardView } from './components/DashboardView';
@@ -9,6 +9,7 @@ import { ProfileView } from './components/ProfileView';
 import { QuizView } from './components/QuizView';
 import { LEVELS, getLevelById } from './data/levels';
 import {
+  STORAGE_KEY,
   createInitialState,
   loadState,
   saveState,
@@ -30,11 +31,50 @@ function App() {
   const [role, setRole] = useState<AuthRole>('none');
   const [view, setView] = useState<AppView>('dashboard');
   const [selectedLevelId, setSelectedLevelId] = useState<number>(1);
+  const skipNextSaveRef = useRef(false);
 
-  // Persist to localStorage on every state update
+  // Persist to localStorage on every local state update
   useEffect(() => {
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
+      return;
+    }
     saveState(state);
   }, [state]);
+
+  // Real-time sync across tabs in the same browser & refresh when returning to tab
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const fresh = loadState();
+      skipNextSaveRef.current = true;
+      setState(fresh);
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY) {
+        syncFromStorage();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  const refreshFromStorage = useCallback(() => {
+    const fresh = loadState();
+    skipNextSaveRef.current = true;
+    setState(fresh);
+  }, []);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -56,6 +96,7 @@ function App() {
   const handleLogin = (loggedInRole: Exclude<AuthRole, 'none'>) => {
     setRole(loggedInRole);
     if (loggedInRole === 'admin') {
+      refreshFromStorage();
       setView('admin');
     } else {
       setState((prev) => touchUserActivity(prev));
@@ -230,6 +271,25 @@ function App() {
     setState({ ...fresh, darkMode: state.darkMode });
   };
 
+  const handleImportState = (imported: PersistedUserState) => {
+    setState({
+      ...createInitialState(),
+      ...imported,
+      version: 1,
+      manuallyUnlockedLevels: Array.isArray(imported.manuallyUnlockedLevels)
+        ? imported.manuallyUnlockedLevels
+        : [],
+      masteredLevels: Array.isArray(imported.masteredLevels)
+        ? imported.masteredLevels
+        : [],
+      learnedPhraseIds: Array.isArray(imported.learnedPhraseIds)
+        ? imported.learnedPhraseIds
+        : [],
+      quizHistory: Array.isArray(imported.quizHistory) ? imported.quizHistory : [],
+      mistakesLog: Array.isArray(imported.mistakesLog) ? imported.mistakesLog : [],
+    });
+  };
+
   const unresolvedMistakesCount = state.mistakesLog.filter((m) => !m.resolved).length;
   const selectedLevel = getLevelById(selectedLevelId) ?? LEVELS[0];
 
@@ -258,6 +318,7 @@ function App() {
       onChangeSpeechRate={handleChangeSpeechRate}
       onLogout={handleLogout}
       onElevateToAdmin={() => {
+        refreshFromStorage();
         setRole('admin');
         setView('admin');
       }}
@@ -317,6 +378,8 @@ function App() {
       {view === 'admin' && role === 'admin' && (
         <AdminDashboard
           state={state}
+          onRefresh={refreshFromStorage}
+          onImportState={handleImportState}
           onToggleDemoUnlockAll={handleToggleDemoUnlockAll}
           onToggleLevelManualUnlock={handleToggleLevelManualUnlock}
           onAdvanceWeek={handleAdvanceWeek}
