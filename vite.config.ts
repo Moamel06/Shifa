@@ -28,7 +28,6 @@ export default defineConfig(({ command }) => ({
         const metaTags = [
           `<meta http-equiv="Content-Security-Policy" content="${PRODUCTION_CSP}" />`,
           `<meta name="referrer" content="no-referrer" />`,
-          `<meta http-equiv="X-Content-Type-Options" content="nosniff" />`,
         ].join('\n    ')
         return html.replace(
           '<meta charset="UTF-8" />',
