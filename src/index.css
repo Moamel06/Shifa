@@ -12,11 +12,11 @@
   --color-gold-warm: #d97706;
   --color-gold-light: #f59e0b;
   --color-gold-soft: #fef3c7;
-  --color-ivory: #faf9f5;
-  --color-ivory-muted: #f2efe7;
-  --color-surface-dark: #0d1c17;
-  --color-surface-dark-elevated: #142821;
-  --color-surface-dark-border: #213e34;
+  --color-ivory: #f8f7f2;
+  --color-ivory-muted: #f0ede4;
+  --color-surface-dark: #0b1813;
+  --color-surface-dark-elevated: #12241d;
+  --color-surface-dark-border: #1e3b31;
 }
 
 @layer base {
@@ -25,18 +25,39 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
   }
 
   body {
-    background-color: #faf9f5;
-    color: #1c2420;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    background-color: #f8f7f2;
+    background-image:
+      radial-gradient(ellipse 65% 45% at 0% 0%, rgba(5, 150, 105, 0.08), transparent 70%),
+      radial-gradient(ellipse 55% 40% at 100% 10%, rgba(217, 119, 6, 0.07), transparent 65%),
+      radial-gradient(ellipse 50% 45% at 50% 100%, rgba(6, 95, 70, 0.05), transparent 70%);
+    background-attachment: fixed;
+    color: #16221c;
+    transition: background-color 0.3s ease, color 0.3s ease;
     min-height: 100vh;
+    overflow-x: hidden;
   }
 
   .dark body {
-    background-color: #091410;
+    background-color: #07120e;
+    background-image:
+      radial-gradient(ellipse 65% 45% at 0% 0%, rgba(16, 185, 129, 0.11), transparent 70%),
+      radial-gradient(ellipse 55% 40% at 100% 5%, rgba(245, 158, 11, 0.08), transparent 65%),
+      radial-gradient(ellipse 60% 45% at 50% 100%, rgba(4, 120, 87, 0.1), transparent 70%);
     color: #f3f1ea;
+  }
+
+  button,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(5, 150, 105, 0.6);
+    outline-offset: 2px;
   }
 }
 
@@ -69,17 +90,35 @@
   background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23fbbf24' stroke-width='0.7' stroke-opacity='0.11'%3E%3Cpath d='M30 4l7.5 18.5L56 30l-18.5 7.5L30 56l-7.5-18.5L4 30l18.5-7.5z'/%3E%3Cpath d='M30 11l13.4 5.6L50 30l-5.6 13.4L30 50l-13.4-5.6L11 30l5.6-13.4z'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/g%3E%3C/svg%3E");
 }
 
+/* Soft glass card surface */
+.surface-card {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow:
+    0 1px 2px rgba(2, 44, 34, 0.04),
+    0 8px 24px -12px rgba(2, 44, 34, 0.08);
+}
+
+.dark .surface-card {
+  background: rgba(16, 33, 27, 0.88);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 12px 30px -14px rgba(0, 0, 0, 0.45);
+}
+
 /* 3D Flashcard Flip — Grid stacking ensures container always matches the taller face */
 .flip-card-container {
-  perspective: 1200px;
+  perspective: 1400px;
 }
 
 .flip-card-inner {
   display: grid;
   width: 100%;
-  min-height: 380px;
+  min-height: 390px;
   transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.6s cubic-bezier(0.2, 0.85, 0.25, 1.08);
+  will-change: transform;
 }
 
 .flip-card-inner.is-flipped {
@@ -107,42 +146,126 @@
   animation: shake-x 0.38s ease-in-out;
 }
 
-/* Subtle Pop / Enter */
+/* Fluid Enter Animation */
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(14px) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .animate-fade-up {
-  animation: fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fade-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Staggered card entrance */
+.stagger-1 { animation-delay: 40ms; }
+.stagger-2 { animation-delay: 90ms; }
+.stagger-3 { animation-delay: 140ms; }
+.stagger-4 { animation-delay: 190ms; }
+.stagger-5 { animation-delay: 240ms; }
+.stagger-6 { animation-delay: 290ms; }
+
+/* Gentle flashcard swap fade */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-in {
+  animation: card-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Subtle shimmering progress bar */
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+
+.progress-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.38),
+    transparent
+  );
+  animation: shimmer 2.8s ease-in-out infinite;
+}
+
+/* Ambient floating glow orb */
+@keyframes float-slow {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-12px, 10px) scale(1.06); }
+}
+
+.animate-float-slow {
+  animation: float-slow 9s ease-in-out infinite;
 }
 
 /* Speaking pulse wave */
 @keyframes speak-pulse {
   0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.12); opacity: 0.85; }
+  50% { transform: scale(1.1); opacity: 0.9; }
 }
 
 .animate-speak {
-  animation: speak-pulse 0.9s ease-in-out infinite;
+  animation: speak-pulse 0.85s ease-in-out infinite;
 }
 
 /* XP Float badge */
 @keyframes float-up {
-  0% { opacity: 0; transform: translateY(8px) scale(0.92); }
-  20% { opacity: 1; transform: translateY(-2px) scale(1.04); }
-  80% { opacity: 1; transform: translateY(-16px) scale(1); }
-  100% { opacity: 0; transform: translateY(-26px) scale(0.96); }
+  0% { opacity: 0; transform: translateY(10px) scale(0.9); }
+  20% { opacity: 1; transform: translateY(-4px) scale(1.08); }
+  80% { opacity: 1; transform: translateY(-20px) scale(1); }
+  100% { opacity: 0; transform: translateY(-30px) scale(0.94); }
 }
 
 .animate-float-up {
-  animation: float-up 1.2s ease-out forwards;
+  animation: float-up 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Tactile hover lift */
+.hover-lift {
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.25s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-3px);
+}
+
+.hover-lift:active {
+  transform: translateY(-1px) scale(0.992);
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Clean custom scrollbar */
@@ -156,10 +279,18 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(6, 95, 70, 0.25);
+  background: rgba(6, 95, 70, 0.22);
   border-radius: 999px;
 }
 
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(6, 95, 70, 0.38);
+}
+
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.26);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.42);
 }

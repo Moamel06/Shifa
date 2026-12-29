@@ -83,9 +83,9 @@ export const AppShell: React.FC<AppShellProps> = ({
       : 'Live cloud-sync actief';
 
   return (
-    <div className="min-h-screen flex flex-col bg-ivory dark:bg-[#091410]">
+    <div className="min-h-screen flex flex-col">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/85 backdrop-blur-md dark:border-[#1e382f] dark:bg-[#0d1c17]/90">
+      <header className="sticky top-0 z-30 border-b border-stone-200/70 bg-white/75 backdrop-blur-xl shadow-xs shadow-emerald-950/5 dark:border-[#1e382f]/90 dark:bg-[#091511]/80">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <button
             type="button"
@@ -213,8 +213,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-6 sm:px-6 md:pb-8">
-        {children}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-8 sm:px-6 md:pb-10">
+        <div key={view} className="animate-fade-up">
+          {children}
+        </div>
       </main>
 
       {/* Footer */}
@@ -228,8 +230,8 @@ export const AppShell: React.FC<AppShellProps> = ({
       </footer>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed right-0 bottom-0 left-0 z-30 border-t border-stone-200/90 bg-white/95 backdrop-blur-md md:hidden dark:border-[#1e382f] dark:bg-[#0d1c17]/95">
-        <div className={`grid px-2 py-1.5 ${isAdmin ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <nav className="fixed right-0 bottom-0 left-0 z-30 border-t border-stone-200/80 bg-white/85 backdrop-blur-xl shadow-[0_-4px_20px_-8px_rgba(2,44,34,0.08)] md:hidden dark:border-[#1e382f] dark:bg-[#091511]/90">
+        <div className={`grid gap-1 px-2 py-1.5 ${isAdmin ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {navItems.map((item) => {
             const active =
               view === item.id ||
@@ -239,16 +241,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-bold transition-all duration-200 active:scale-95 cursor-pointer ${
                   active
-                    ? 'text-emerald-700 dark:text-amber-300'
+                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/70 dark:text-amber-300'
                     : 'text-stone-500 dark:text-emerald-200/60'
                 }`}
               >
                 {item.icon}
                 <span>{item.label}</span>
                 {item.badge !== undefined && (
-                  <span className="absolute top-1 right-4 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  <span className="absolute top-1 right-4 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-xs">
                     {item.badge}
                   </span>
                 )}
@@ -259,9 +261,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('admin')}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-bold transition-all duration-200 active:scale-95 cursor-pointer ${
                 view === 'admin'
-                  ? 'text-amber-600 dark:text-amber-300'
+                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                   : 'text-stone-500 dark:text-emerald-200/60'
               }`}
             >

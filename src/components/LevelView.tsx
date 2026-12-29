@@ -274,18 +274,28 @@ export const LevelView: React.FC<LevelViewProps> = ({
       {/* FLASHCARDS TAB */}
       {tab === 'flashcards' && currentPhrase && (
         <div className="mx-auto max-w-2xl space-y-5">
-          {/* Progress dots */}
-          <div className="flex items-center justify-between text-xs font-bold text-stone-500 dark:text-emerald-200/70 px-1">
-            <span>
-              Kaart {cardIndex + 1} van {level.phrases.length}
-            </span>
-            <span className="hidden sm:inline">
-              Tip: tik op de kaart of druk op spatie om te draaien
-            </span>
+          {/* Progress bar */}
+          <div className="space-y-1.5 px-1">
+            <div className="flex items-center justify-between text-xs font-bold text-stone-500 dark:text-emerald-200/70">
+              <span>
+                Kaart {cardIndex + 1} van {level.phrases.length}
+              </span>
+              <span className="hidden sm:inline">
+                Tip: tik op de kaart of druk op spatie om te draaien
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200/75 dark:bg-[#193028]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-amber-400 transition-all duration-400"
+                style={{
+                  width: `${Math.round(((cardIndex + 1) / level.phrases.length) * 100)}%`,
+                }}
+              />
+            </div>
           </div>
 
           {/* 3D Flip Card */}
-          <div className="flip-card-container">
+          <div key={currentPhrase.id} className="flip-card-container animate-card-in">
             <div
               onClick={() => setFlipped((f) => !f)}
               role="button"
@@ -294,7 +304,7 @@ export const LevelView: React.FC<LevelViewProps> = ({
               className={`flip-card-inner cursor-pointer ${flipped ? 'is-flipped' : ''}`}
             >
               {/* FRONT */}
-              <div className="flip-card-face flex flex-col justify-between rounded-3xl border border-stone-200/90 bg-white p-6 sm:p-8 shadow-xl shadow-emerald-950/8 dark:border-[#213e34] dark:bg-[#11241d]">
+              <div className="flip-card-face surface-card flex flex-col justify-between rounded-[28px] border border-stone-200/80 p-6 sm:p-8 shadow-xl shadow-emerald-950/8 dark:border-[#213e34]">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {currentPhrase.category && (

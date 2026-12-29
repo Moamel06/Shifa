@@ -442,17 +442,20 @@ export const QuizView: React.FC<QuizViewProps> = ({
               Score: {currentScore} / 20 ptn
             </span>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-stone-200/80 dark:bg-[#183028]">
+          <div className="h-3 w-full overflow-hidden rounded-full bg-stone-200/80 p-0.5 dark:bg-[#183028]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-amber-400 transition-all duration-400"
-              style={{ width: `${progressPercent}%` }}
+              className="progress-shimmer h-full rounded-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-amber-400 transition-all duration-500"
+              style={{ width: `${Math.max(progressPercent, 4)}%` }}
             />
           </div>
         </div>
       </div>
 
       {/* Question Card */}
-      <div className="rounded-3xl border border-stone-200/90 bg-white p-5 sm:p-8 shadow-lg shadow-emerald-950/6 dark:border-[#213e34] dark:bg-[#10201a]">
+      <div
+        key={currentQuestion.id}
+        className="surface-card animate-card-in rounded-[28px] border border-stone-200/80 p-5 sm:p-8 shadow-xl shadow-emerald-950/6 dark:border-[#213e34]"
+      >
         <div className="flex items-center justify-between gap-2 mb-4">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${typeMeta.badgeClass}`}
@@ -537,7 +540,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
             const isCorrect = opt.id === currentQuestion.correctOptionId;
 
             let optionClasses =
-              'border-stone-200/90 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 dark:border-[#234136] dark:bg-[#13261f] dark:hover:border-amber-400/60 dark:hover:bg-[#183128]';
+              'border-stone-200/90 bg-white hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-400 hover:bg-emerald-50/40 dark:border-[#234136] dark:bg-[#13261f] dark:hover:border-amber-400/60 dark:hover:bg-[#183128]';
 
             if (isAnswered) {
               if (isCorrect) {

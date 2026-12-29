@@ -102,9 +102,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   return (
     <div className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden bg-ivory dark:bg-[#091410] p-4 sm:p-6">
-      <div className="geo-pattern pointer-events-none absolute inset-0 opacity-70" />
-      <div className="pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full bg-emerald-600/15 blur-3xl dark:bg-emerald-500/15" />
-      <div className="pointer-events-none absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-amber-500/15 blur-3xl dark:bg-amber-400/10" />
+      <div className="geo-pattern pointer-events-none absolute inset-0 opacity-75" />
+      <div className="animate-float-slow pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full bg-emerald-500/18 blur-3xl dark:bg-emerald-500/16" />
+      <div className="animate-float-slow pointer-events-none absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-amber-400/18 blur-3xl dark:bg-amber-400/12" style={{ animationDelay: '-4s' }} />
 
       {/* Dark mode toggle */}
       <div className="absolute top-4 right-4 z-20">
@@ -119,7 +119,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </div>
 
       <div className="relative z-10 w-full max-w-md animate-fade-up">
-        <div className="overflow-hidden rounded-3xl border border-stone-200/90 bg-white/95 shadow-2xl shadow-emerald-950/10 backdrop-blur dark:border-[#213e34] dark:bg-[#10201a]/95">
+        <div className="surface-card overflow-hidden rounded-[28px] border border-stone-200/80 shadow-2xl shadow-emerald-950/12 dark:border-[#213e34]">
           {/* Header */}
           <div className="relative bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-950 px-6 pt-8 pb-7 text-center text-white overflow-hidden">
             <div className="geo-pattern pointer-events-none absolute inset-0 opacity-45" />

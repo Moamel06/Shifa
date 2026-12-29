@@ -48,29 +48,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return Math.max(...attempts.map((a) => a.score));
   };
 
+  const nextLevel =
+    LEVELS.find(
+      (lvl) =>
+        getLevelUnlockStatus(lvl, state).unlocked && !state.masteredLevels.includes(lvl.id)
+    ) ?? LEVELS[0];
+
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="space-y-6">
       {/* Hero Progress Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-950 p-6 sm:p-8 text-white shadow-xl shadow-emerald-950/15">
-        <div className="geo-pattern pointer-events-none absolute inset-0 opacity-40" />
-        <div className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full bg-amber-400/20 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-950 p-6 sm:p-8 text-white shadow-2xl shadow-emerald-950/20 ring-1 ring-white/10 animate-fade-up">
+        <div className="geo-pattern pointer-events-none absolute inset-0 opacity-45" />
+        <div className="animate-float-slow pointer-events-none absolute -top-24 -right-20 h-72 w-72 rounded-full bg-amber-400/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -left-20 h-60 w-60 rounded-full bg-emerald-400/15 blur-3xl" />
 
         <div className="relative z-10 grid gap-6 lg:grid-cols-[1.4fr_1fr] lg:items-center">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/30 backdrop-blur-xs">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/35 backdrop-blur-md">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
               <span>
                 Rang: {rank.current.name} ·{' '}
                 <span className="arabic-inline text-sm">{rank.current.arabicName}</span>
               </span>
             </div>
 
-            <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">
+            <h1 className="mt-3.5 text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
               Klaar om Arabisch te spreken?
             </h1>
-            <p className="mt-1.5 text-sm text-emerald-100/85 max-w-xl leading-relaxed">
+            <p className="mt-2 text-sm text-emerald-100/85 max-w-xl leading-relaxed">
               Leer stap voor stap helder Modern Standaard Arabisch (
-              <span className="arabic-inline">الفُصْحَى</span>). Klik bij elk woord op de luidspreker om direct de juiste uitspraak te horen.
+              <span className="arabic-inline">الفُصْحَى</span>). Tik bij elk woord op de luidspreker om direct de zuivere uitspraak te horen.
             </p>
 
             {/* XP Progress Bar */}
@@ -83,39 +90,62 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     : 'Hoogste rang bereikt!'}
                 </span>
               </div>
-              <div className="h-3 w-full overflow-hidden rounded-full bg-black/25 ring-1 ring-white/10">
+              <div className="h-3.5 w-full overflow-hidden rounded-full bg-black/30 ring-1 ring-white/15 p-0.5">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 transition-all duration-700"
-                  style={{ width: `${Math.max(rank.progressPercent, state.xp > 0 ? 5 : 0)}%` }}
+                  className="progress-shimmer h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 transition-all duration-700"
+                  style={{ width: `${Math.max(rank.progressPercent, state.xp > 0 ? 6 : 0)}%` }}
                 />
               </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onOpenLevel(nextLevel)}
+                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 px-5 py-2.5 text-sm font-extrabold text-emerald-950 shadow-lg shadow-amber-500/25 hover:from-amber-300 hover:to-amber-400 active:scale-95 transition-all cursor-pointer"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>Verder met Level {nextLevel.id}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onStartQuiz(nextLevel)}
+                className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/20 backdrop-blur-sm hover:bg-white/20 active:scale-95 transition-all cursor-pointer"
+              >
+                <Award className="h-4 w-4 text-amber-300" />
+                <span>Snelle quiz</span>
+              </button>
             </div>
           </div>
 
           {/* Right Quick Stats */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-2xl bg-white/10 p-3.5 text-center ring-1 ring-white/15 backdrop-blur-xs">
-              <Flame className="mx-auto h-5 w-5 text-amber-300 fill-amber-400" />
-              <div className="mt-1.5 text-2xl font-extrabold">{state.streak}</div>
-              <div className="text-[11px] font-medium text-emerald-100/80">
+            <div className="rounded-2xl bg-white/10 p-4 text-center ring-1 ring-white/15 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5">
+              <Flame className="mx-auto h-5.5 w-5.5 text-amber-300 fill-amber-400 drop-shadow-sm" />
+              <div className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight">
+                {state.streak}
+              </div>
+              <div className="text-[11px] font-semibold text-emerald-100/80">
                 Dagen reeks
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/10 p-3.5 text-center ring-1 ring-white/15 backdrop-blur-xs">
-              <Award className="mx-auto h-5 w-5 text-amber-300" />
-              <div className="mt-1.5 text-2xl font-extrabold">
+            <div className="rounded-2xl bg-white/10 p-4 text-center ring-1 ring-white/15 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5">
+              <Award className="mx-auto h-5.5 w-5.5 text-amber-300 drop-shadow-sm" />
+              <div className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight">
                 {state.masteredLevels.length}/{LEVELS.length}
               </div>
-              <div className="text-[11px] font-medium text-emerald-100/80">
+              <div className="text-[11px] font-semibold text-emerald-100/80">
                 Behaald
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/10 p-3.5 text-center ring-1 ring-white/15 backdrop-blur-xs">
-              <CheckCircle2 className="mx-auto h-5 w-5 text-emerald-300" />
-              <div className="mt-1.5 text-2xl font-extrabold">{overallPercent}%</div>
-              <div className="text-[11px] font-medium text-emerald-100/80">
+            <div className="rounded-2xl bg-white/10 p-4 text-center ring-1 ring-white/15 backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5">
+              <CheckCircle2 className="mx-auto h-5.5 w-5.5 text-emerald-300 drop-shadow-sm" />
+              <div className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight">
+                {overallPercent}%
+              </div>
+              <div className="text-[11px] font-semibold text-emerald-100/80">
                 Zinnen geleerd
               </div>
             </div>
@@ -188,7 +218,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Levels Grid */}
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {LEVELS.map((level) => {
+        {LEVELS.map((level, idx) => {
           const status = getLevelUnlockStatus(level, state);
           const isMastered = state.masteredLevels.includes(level.id);
           const bestScore = getBestScore(level.id);
@@ -202,12 +232,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           return (
             <article
               key={level.id}
-              className={`group relative flex flex-col overflow-hidden rounded-3xl border transition-all duration-200 ${
+              className={`group hover-lift animate-fade-up stagger-${Math.min(idx + 1, 6)} relative flex flex-col overflow-hidden rounded-[26px] border ${
                 status.unlocked
                   ? isMastered
-                    ? 'border-emerald-300/90 bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-lg dark:border-emerald-700/70 dark:bg-[#10201a]'
-                    : 'border-stone-200/90 bg-white shadow-sm hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg dark:border-[#213e34] dark:bg-[#10201a] dark:hover:border-amber-400/50'
-                  : 'border-stone-200/70 bg-stone-50/90 opacity-85 dark:border-[#1a3028] dark:bg-[#0d1915]'
+                    ? 'surface-card border-emerald-300/90 hover:shadow-xl hover:shadow-emerald-900/10 dark:border-emerald-700/70'
+                    : 'surface-card border-stone-200/80 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/10 dark:border-[#213e34] dark:hover:border-amber-400/50'
+                  : 'border-stone-200/70 bg-stone-50/85 opacity-85 dark:border-[#1a3028] dark:bg-[#0d1915]'
               }`}
             >
               {/* Top Accent Strip */}
@@ -225,11 +255,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {/* Header row */}
                 <div className="flex items-start justify-between gap-3">
                   <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-105 ${
                       isMastered
-                        ? 'bg-gradient-to-br from-emerald-600 to-emerald-800 text-amber-300 shadow-sm'
+                        ? 'bg-gradient-to-br from-emerald-600 to-emerald-800 text-amber-300 shadow-md shadow-emerald-900/20'
                         : status.unlocked
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/60 dark:bg-emerald-950/80 dark:text-emerald-300 dark:ring-emerald-800/50'
                         : 'bg-stone-200/80 text-stone-500 dark:bg-[#192f27] dark:text-stone-400'
                     }`}
                   >

@@ -319,7 +319,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs dark:border-[#213e34] dark:bg-[#10201a]">
+        <div className="surface-card hover-lift rounded-2xl border border-stone-200/80 p-5 dark:border-[#213e34]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-500 dark:text-emerald-200/65">
               Huidig level
@@ -334,7 +334,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs dark:border-[#213e34] dark:bg-[#10201a]">
+        <div className="surface-card hover-lift rounded-2xl border border-stone-200/80 p-5 dark:border-[#213e34]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-500 dark:text-emerald-200/65">
               XP & Rang
@@ -350,7 +350,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs dark:border-[#213e34] dark:bg-[#10201a]">
+        <div className="surface-card hover-lift rounded-2xl border border-stone-200/80 p-5 dark:border-[#213e34]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-500 dark:text-emerald-200/65">
               Quizgemiddelde
@@ -367,7 +367,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs dark:border-[#213e34] dark:bg-[#10201a]">
+        <div className="surface-card hover-lift rounded-2xl border border-stone-200/80 p-5 dark:border-[#213e34]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-500 dark:text-emerald-200/65">
               Reeks & Fouten
