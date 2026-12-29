@@ -1,6 +1,7 @@
 import type { LevelData, PersistedUserState } from '../types';
 
 export const STORAGE_KEY = 'shifa_arabisch_state_v1';
+export const STATE_VERSION = 2;
 export const USER_PIN = '111107';
 export const ADMIN_PIN = '999999';
 export const PASSING_SCORE = 14; // Out of 20
@@ -35,7 +36,7 @@ function getDateKeyDiffDays(fromKey: string, toKey: string): number {
 export function createInitialState(): PersistedUserState {
   const now = new Date();
   return {
-    version: 1,
+    version: STATE_VERSION,
     learnerName: 'Leerling',
     xp: 0,
     streak: 0,
@@ -43,7 +44,7 @@ export function createInitialState(): PersistedUserState {
     lastActiveDate: null,
     lastActiveTimestamp: null,
     programStartDate: now.toISOString(),
-    demoUnlockAll: false,
+    demoUnlockAll: true,
     manuallyUnlockedLevels: [],
     masteredLevels: [],
     learnedPhraseIds: [],
@@ -62,10 +63,13 @@ export const localStorageAdapter: StorageAdapter = {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<PersistedUserState>;
+      const parsedVersion = typeof parsed.version === 'number' ? parsed.version : 1;
+      const shouldUnlockAll = parsedVersion < 2 ? true : Boolean(parsed.demoUnlockAll);
       return {
         ...createInitialState(),
         ...parsed,
-        version: 1,
+        version: STATE_VERSION,
+        demoUnlockAll: shouldUnlockAll,
         manuallyUnlockedLevels: Array.isArray(parsed.manuallyUnlockedLevels)
           ? parsed.manuallyUnlockedLevels
           : [],

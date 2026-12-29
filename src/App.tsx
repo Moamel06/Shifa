@@ -9,6 +9,7 @@ import { ProfileView } from './components/ProfileView';
 import { QuizView } from './components/QuizView';
 import { LEVELS, getLevelById } from './data/levels';
 import {
+  STATE_VERSION,
   STORAGE_KEY,
   createInitialState,
   loadState,
@@ -275,7 +276,7 @@ function App() {
     setState({
       ...createInitialState(),
       ...imported,
-      version: 1,
+      version: STATE_VERSION,
       manuallyUnlockedLevels: Array.isArray(imported.manuallyUnlockedLevels)
         ? imported.manuallyUnlockedLevels
         : [],
