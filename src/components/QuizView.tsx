@@ -25,6 +25,7 @@ import {
 import { speakArabic, stopSpeaking } from '../lib/tts';
 import type {
   LevelData,
+  LiveActivity,
   QuizAnswerRecord,
   QuizAttempt,
   QuizOption,
@@ -40,6 +41,7 @@ interface QuizViewProps {
   onComplete: (attempt: QuizAttempt, questionsUsed: QuizQuestion[]) => void;
   onExit: () => void;
   onBackToLevel: () => void;
+  onActivityChange?: (activity: LiveActivity) => void;
 }
 
 const QUESTION_TYPE_LABELS: Record<
@@ -81,6 +83,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   onComplete,
   onExit,
   onBackToLevel,
+  onActivityChange,
 }) => {
   const startTimeRef = useRef<number>(0);
   const savedAttemptRef = useRef<boolean>(false);
@@ -111,6 +114,37 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const correctOption = currentQuestion?.options.find(
     (o) => o.id === currentQuestion.correctOptionId
   );
+
+  // Report live quiz progress to Admin Dashboard via Supabase Realtime
+  useEffect(() => {
+    if (!onActivityChange) return;
+    const liveScore = answers.filter((a) => a.isCorrect).length * POINTS_PER_QUESTION;
+    if (finishedAttempt) {
+      onActivityChange({
+        view: 'quiz',
+        levelId: level.id,
+        levelTitle: level.title,
+        mode: 'quiz',
+        detail: `Level ${level.id}: Quiz voltooid (${finishedAttempt.score}/20)`,
+        currentIndex: questions.length,
+        totalCount: questions.length,
+        currentScore: finishedAttempt.score,
+        updatedAt: new Date().toISOString(),
+      });
+      return;
+    }
+    onActivityChange({
+      view: 'quiz',
+      levelId: level.id,
+      levelTitle: level.title,
+      mode: 'quiz',
+      detail: `Level ${level.id}: Quiz vraag ${index + 1}/${questions.length} (${liveScore}/20)`,
+      currentIndex: index + 1,
+      totalCount: questions.length,
+      currentScore: liveScore,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [onActivityChange, level.id, level.title, index, questions.length, answers, finishedAttempt]);
 
   // Auto-play audio on "listen" questions
   useEffect(() => {

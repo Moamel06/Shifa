@@ -1,5 +1,34 @@
 export type AuthRole = 'none' | 'user' | 'admin';
 
+export interface UserProfile {
+  userId: string;
+  email: string | null;
+  displayName: string;
+  role: 'learner' | 'admin';
+}
+
+export interface LiveActivity {
+  view: AppView;
+  levelId?: number;
+  levelTitle?: string;
+  mode?: 'flashcards' | 'list' | 'numbers' | 'dialogues' | 'quiz' | 'mistakes';
+  detail: string;
+  currentIndex?: number;
+  totalCount?: number;
+  currentScore?: number;
+  updatedAt: string;
+}
+
+export interface AdminLearnerSnapshot {
+  userId: string;
+  email: string | null;
+  displayName: string;
+  role: 'learner' | 'admin';
+  liveActivity: LiveActivity | null;
+  updatedAt: string;
+  state: PersistedUserState;
+}
+
 export type AppView =
   | 'dashboard'
   | 'level'

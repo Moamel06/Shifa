@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
+  Cloud,
+  CloudOff,
   Flame,
   Home,
+  Loader2,
   LogOut,
   Moon,
   RotateCcw,
@@ -9,9 +12,7 @@ import {
   Sparkles,
   Sun,
   Trophy,
-  X,
 } from 'lucide-react';
-import { ADMIN_PIN } from '../lib/storage';
 import { getRankForXp } from '../lib/gamification';
 import type { AppView, AuthRole, PersistedUserState } from '../types';
 import { BrandLogo } from './BrandLogo';
@@ -21,11 +22,12 @@ interface AppShellProps {
   view: AppView;
   onNavigate: (view: AppView) => void;
   state: PersistedUserState;
+  userEmail: string | null;
+  syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
   unresolvedMistakesCount: number;
   onToggleDarkMode: () => void;
   onChangeSpeechRate: (rate: number) => void;
   onLogout: () => void;
-  onElevateToAdmin: () => void;
   children: React.ReactNode;
 }
 
@@ -36,19 +38,17 @@ export const AppShell: React.FC<AppShellProps> = ({
   view,
   onNavigate,
   state,
+  userEmail,
+  syncStatus,
   unresolvedMistakesCount,
   onToggleDarkMode,
   onChangeSpeechRate,
   onLogout,
-  onElevateToAdmin,
   children,
 }) => {
-  const [showAdminPinModal, setShowAdminPinModal] = useState(false);
-  const [adminPinInput, setAdminPinInput] = useState('');
-  const [adminPinError, setAdminPinError] = useState<string | null>(null);
-
   const rank = getRankForXp(state.xp);
   const isSlow = state.speechRate <= 0.78;
+  const isAdmin = role === 'admin';
 
   const navItems: {
     id: AppView;
@@ -66,25 +66,21 @@ export const AppShell: React.FC<AppShellProps> = ({
     { id: 'profile', label: 'Voortgang', icon: <Trophy className="h-5 w-5" /> },
   ];
 
-  const handleOpenAdmin = () => {
-    if (role === 'admin') {
-      onNavigate('admin');
-      return;
-    }
-    setAdminPinInput('');
-    setAdminPinError(null);
-    setShowAdminPinModal(true);
-  };
+  const syncIcon =
+    syncStatus === 'syncing' ? (
+      <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+    ) : syncStatus === 'error' ? (
+      <CloudOff className="h-3.5 w-3.5 text-rose-500" />
+    ) : (
+      <Cloud className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+    );
 
-  const handleVerifyAdminPin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (adminPinInput.trim() === ADMIN_PIN) {
-      setShowAdminPinModal(false);
-      onElevateToAdmin();
-    } else {
-      setAdminPinError('Onjuiste beheerpincode.');
-    }
-  };
+  const syncLabel =
+    syncStatus === 'syncing'
+      ? 'Synchroniseren...'
+      : syncStatus === 'error'
+      ? 'Offline opgeslagen'
+      : 'Live cloud-sync actief';
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory dark:bg-[#091410]">
@@ -93,7 +89,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <button
             type="button"
-            onClick={() => onNavigate(role === 'admin' && view === 'admin' ? 'dashboard' : 'dashboard')}
+            onClick={() => onNavigate('dashboard')}
             className="cursor-pointer text-left"
           >
             <BrandLogo />
@@ -132,10 +128,33 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </button>
               );
             })}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigate('admin')}
+                className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
+                  view === 'admin'
+                    ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/20'
+                    : 'text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40'
+                }`}
+              >
+                <ShieldCheck className="h-5 w-5" />
+                <span>Admin</span>
+              </button>
+            )}
           </nav>
 
           {/* Right stats & quick controls */}
           <div className="flex items-center gap-2">
+            {/* Cloud Sync Indicator */}
+            <div
+              title={syncLabel}
+              className="hidden lg:inline-flex items-center gap-1 rounded-full border border-stone-200/80 bg-stone-50 px-2.5 py-1 text-[11px] font-semibold text-stone-600 dark:border-[#213e34] dark:bg-[#142821] dark:text-emerald-100/80"
+            >
+              {syncIcon}
+              <span>{syncStatus === 'syncing' ? 'Sync...' : syncStatus === 'error' ? 'Offline' : 'Live'}</span>
+            </div>
+
             {/* Streak pill */}
             <div
               title={`Huidige reeks: ${state.streak} ${state.streak === 1 ? 'dag' : 'dagen'}`}
@@ -168,21 +187,6 @@ export const AppShell: React.FC<AppShellProps> = ({
               {isSlow ? '0.7× Langzaam' : '1.0× Normaal'}
             </button>
 
-            {/* Admin button */}
-            <button
-              type="button"
-              onClick={handleOpenAdmin}
-              title="Beheerdersdashboard"
-              aria-label="Beheerdersdashboard"
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-all cursor-pointer ${
-                view === 'admin'
-                  ? 'border-amber-400 bg-amber-500 text-white shadow-sm'
-                  : 'border-stone-200 bg-white text-stone-600 hover:border-amber-300 hover:text-amber-700 dark:border-[#213e34] dark:bg-[#142821] dark:text-emerald-100/75 dark:hover:text-amber-300'
-              }`}
-            >
-              <ShieldCheck className="h-4.5 w-4.5" />
-            </button>
-
             {/* Dark mode toggle */}
             <button
               type="button"
@@ -198,7 +202,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onLogout}
-              title="Uitloggen"
+              title={userEmail ? `Uitloggen (${userEmail})` : 'Uitloggen'}
               aria-label="Uitloggen"
               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 transition-colors hover:border-rose-300 hover:text-rose-600 dark:border-[#213e34] dark:bg-[#142821] dark:text-emerald-100/75 dark:hover:text-rose-400 cursor-pointer"
             >
@@ -225,7 +229,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Mobile Bottom Navigation */}
       <nav className="fixed right-0 bottom-0 left-0 z-30 border-t border-stone-200/90 bg-white/95 backdrop-blur-md md:hidden dark:border-[#1e382f] dark:bg-[#0d1c17]/95">
-        <div className="grid grid-cols-4 px-2 py-1.5">
+        <div className={`grid px-2 py-1.5 ${isAdmin ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {navItems.map((item) => {
             const active =
               view === item.id ||
@@ -251,86 +255,22 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={handleOpenAdmin}
-            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
-              view === 'admin'
-                ? 'text-amber-600 dark:text-amber-300'
-                : 'text-stone-500 dark:text-emerald-200/60'
-            }`}
-          >
-            <ShieldCheck className="h-5 w-5" />
-            <span>Admin</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => onNavigate('admin')}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+                view === 'admin'
+                  ? 'text-amber-600 dark:text-amber-300'
+                  : 'text-stone-500 dark:text-emerald-200/60'
+              }`}
+            >
+              <ShieldCheck className="h-5 w-5" />
+              <span>Admin</span>
+            </button>
+          )}
         </div>
       </nav>
-
-      {/* Protected Admin PIN Modal */}
-      {showAdminPinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl dark:border-[#213e34] dark:bg-[#10201a] animate-fade-up">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-emerald-950 dark:text-ivory">
-                    Beheerderstoegang
-                  </h2>
-                  <p className="text-xs text-stone-500 dark:text-emerald-200/65">
-                    Voer de beheerpincode in
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAdminPinModal(false)}
-                className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-[#1a332b] cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleVerifyAdminPin} className="mt-5 space-y-3">
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                autoFocus
-                value={adminPinInput}
-                onChange={(e) => {
-                  setAdminPinInput(e.target.value.replace(/\D/g, ''));
-                  setAdminPinError(null);
-                }}
-                placeholder="••••••"
-                className="w-full rounded-2xl border border-stone-300 bg-ivory px-4 py-3 text-center text-2xl font-bold tracking-[0.4em] text-emerald-950 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-[#2a4c40] dark:bg-[#142821] dark:text-ivory"
-              />
-              {adminPinError && (
-                <p className="text-center text-xs font-semibold text-rose-600 dark:text-rose-400">
-                  {adminPinError}
-                </p>
-              )}
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowAdminPinModal(false)}
-                  className="flex-1 rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-semibold text-stone-600 hover:bg-stone-50 dark:border-[#213e34] dark:text-emerald-100/80 dark:hover:bg-[#1a332b] cursor-pointer"
-                >
-                  Annuleren
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-amber-600 cursor-pointer"
-                >
-                  Openen
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

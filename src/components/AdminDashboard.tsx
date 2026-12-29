@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -9,9 +9,9 @@ import {
   Clock,
   Download,
   Flame,
-  Info,
   Lock,
   LockOpen,
+  Radio,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -19,6 +19,7 @@ import {
   Trash2,
   Unlock,
   Upload,
+  UserRound,
   XCircle,
 } from 'lucide-react';
 import { LEVELS } from '../data/levels';
@@ -30,10 +31,15 @@ import {
 } from '../lib/format';
 import { getRankForXp } from '../lib/gamification';
 import { getLevelUnlockStatus } from '../lib/storage';
-import type { PersistedUserState } from '../types';
+import type { AdminLearnerSnapshot, PersistedUserState } from '../types';
 import { SpeakerButton } from './SpeakerButton';
 
 interface AdminDashboardProps {
+  learners: AdminLearnerSnapshot[];
+  selectedUserId: string | null;
+  onSelectLearner: (userId: string) => void;
+  realtimeConnected: boolean;
+  loading: boolean;
   state: PersistedUserState;
   onRefresh: () => void;
   onImportState: (imported: PersistedUserState) => void;
@@ -47,6 +53,11 @@ interface AdminDashboardProps {
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  learners,
+  selectedUserId,
+  onSelectLearner,
+  realtimeConnected,
+  loading,
   state,
   onRefresh,
   onImportState,
@@ -58,6 +69,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onResetAllProgress,
   onBackToApp,
 }) => {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const activeLearner =
+    learners.find((l) => l.userId === selectedUserId) ?? learners[0] ?? null;
+  const liveActivity = activeLearner?.liveActivity ?? null;
+  const isRecentlyActive = (() => {
+    const ts = liveActivity?.updatedAt ?? state.lastActiveTimestamp;
+    if (!ts) return false;
+    return nowMs - new Date(ts).getTime() < 3 * 60 * 1000;
+  })();
   const [expandedQuizId, setExpandedQuizId] = useState<string | null>(null);
   const [mistakeFilter, setMistakeFilter] = useState<'all' | 'open' | 'resolved'>('all');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -130,15 +156,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                Realtime Monitoring · Beheerderspaneel
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-2">
+                <span>Realtime Monitoring · Beheerderspaneel</span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    realtimeConnected
+                      ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40'
+                      : 'bg-white/10 text-amber-200'
+                  }`}
+                >
+                  <Radio className="h-3 w-3" />
+                  {realtimeConnected ? 'Live verbonden' : 'Verbinden...'}
+                </span>
               </p>
               <h1 className="text-2xl font-extrabold tracking-tight">
-                Voortgangsrapport Leerling
+                {activeLearner
+                  ? `Voortgang: ${activeLearner.displayName}`
+                  : 'Voortgangsrapport Leerling'}
               </h1>
               <p className="mt-0.5 text-xs text-emerald-100/80 flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5" />
                 <span>
+                  {activeLearner?.email ? `${activeLearner.email} · ` : ''}
                   Laatst actief: <strong>{formatRelativeTimeNL(state.lastActiveTimestamp)}</strong>{' '}
                   ({formatDateTimeNL(state.lastActiveTimestamp)})
                 </span>
@@ -151,11 +190,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               type="button"
               onClick={() => {
                 onRefresh();
-                setSyncNotice('Gegevens ververst uit deze browser.');
+                setSyncNotice('Live gegevens opgehaald uit Supabase.');
               }}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2.5 text-xs font-bold text-white ring-1 ring-white/25 hover:bg-white/25 transition-all cursor-pointer"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Vernieuwen</span>
             </button>
             <button
@@ -169,19 +208,83 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       </section>
 
-      {/* Local Storage Info & Backup Strip */}
-      <section className="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/75 px-4 py-3.5 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
-        <div className="flex items-start gap-2.5">
-          <Info className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-          <div>
-            <p className="font-bold">
-              Lokale opslag actief (live synchroon tussen tabbladen in dezelfde browser)
+      {/* Learner Selector (if multiple accounts exist) */}
+      {learners.length > 1 && (
+        <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200/90 bg-white px-4 py-3 shadow-xs dark:border-[#213e34] dark:bg-[#10201a]">
+          <span className="text-xs font-bold text-stone-500 dark:text-emerald-200/70 mr-1">
+            Account:
+          </span>
+          {learners.map((learner) => {
+            const selected = activeLearner?.userId === learner.userId;
+            return (
+              <button
+                key={learner.userId}
+                type="button"
+                onClick={() => onSelectLearner(learner.userId)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  selected
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'bg-stone-100 text-stone-600 hover:bg-emerald-50 hover:text-emerald-800 dark:bg-[#162b24] dark:text-emerald-100/80'
+                }`}
+              >
+                <UserRound className="h-3.5 w-3.5" />
+                <span>{learner.displayName}</span>
+                {learner.role === 'admin' && (
+                  <span className="text-[10px] opacity-80">(admin)</span>
+                )}
+              </button>
+            );
+          })}
+        </section>
+      )}
+
+      {/* LIVE NOW Activity Card + Backup */}
+      <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/90 via-white to-amber-50/60 px-4 py-4 text-xs shadow-xs dark:border-emerald-800/70 dark:from-emerald-950/45 dark:via-[#10201a] dark:to-amber-950/20">
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          <div className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            <Radio className="h-4.5 w-4.5" />
+            {isRecentlyActive && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
+              </span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                  isRecentlyActive
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-stone-200 text-stone-600 dark:bg-[#1a332b] dark:text-emerald-200/70'
+                }`}
+              >
+                {isRecentlyActive ? 'Live nu actief' : 'Laatste activiteit'}
+              </span>
+              <span className="text-[11px] font-medium text-stone-500 dark:text-emerald-200/65">
+                {formatRelativeTimeNL(liveActivity?.updatedAt ?? state.lastActiveTimestamp)}
+              </span>
+            </div>
+            <p className="mt-1 text-sm font-extrabold text-emerald-950 dark:text-ivory truncate">
+              {liveActivity?.detail ?? 'Nog geen live oefensessie gestart.'}
             </p>
-            <p className="opacity-85 mt-0.5">
-              Omdat deze app zonder database op GitHub Pages draait, worden quizscores alleen in de browser van de leerling opgeslagen. Test of kijk je vanaf een <strong>ander apparaat of andere browser</strong>? Gebruik <strong>Exporteer / Importeer</strong> of koppel later Supabase/Firebase voor automatische cloudsync.
-            </p>
+            {liveActivity?.currentIndex && liveActivity?.totalCount ? (
+              <div className="mt-2 max-w-sm">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-emerald-200/60 dark:bg-[#1c382f]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-amber-400 transition-all duration-500"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round((liveActivity.currentIndex / liveActivity.totalCount) * 100)
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
             {syncNotice && (
-              <p className="mt-1 font-bold text-emerald-700 dark:text-emerald-300">
+              <p className="mt-1.5 font-bold text-emerald-700 dark:text-emerald-300">
                 {syncNotice}
               </p>
             )}
@@ -198,7 +301,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-[#142821] dark:text-amber-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700 hover:bg-emerald-50 dark:border-[#244136] dark:bg-[#142821] dark:text-emerald-100 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Exporteer</span>
@@ -206,7 +309,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-[#142821] dark:text-amber-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700 hover:bg-emerald-50 dark:border-[#244136] dark:bg-[#142821] dark:text-emerald-100 cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             <span>Importeer</span>

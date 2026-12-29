@@ -2,8 +2,6 @@ import type { LevelData, PersistedUserState } from '../types';
 
 export const STORAGE_KEY = 'shifa_arabisch_state_v1';
 export const STATE_VERSION = 2;
-export const USER_PIN = '111107';
-export const ADMIN_PIN = '999999';
 export const PASSING_SCORE = 14; // Out of 20
 export const POINTS_PER_QUESTION = 2;
 export const TOTAL_QUIZ_QUESTIONS = 10;

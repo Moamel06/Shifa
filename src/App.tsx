@@ -1,83 +1,68 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import type { Session } from '@supabase/supabase-js';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AppShell } from './components/AppShell';
+import { AuthScreen } from './components/AuthScreen';
 import { DashboardView } from './components/DashboardView';
 import { LevelView } from './components/LevelView';
 import { MistakesReviewView } from './components/MistakesReviewView';
-import { PinLogin } from './components/PinLogin';
 import { ProfileView } from './components/ProfileView';
 import { QuizView } from './components/QuizView';
 import { LEVELS, getLevelById } from './data/levels';
 import {
+  fetchAllLearnersForAdmin,
+  fetchOwnProgress,
+  fetchUserProfile,
+  updateLiveActivityOnly,
+  upsertLearnerProgress,
+} from './lib/cloudSync';
+import {
   STATE_VERSION,
-  STORAGE_KEY,
   createInitialState,
   loadState,
   saveState,
   touchUserActivity,
 } from './lib/storage';
+import { supabase } from './lib/supabase';
 import { stopSpeaking } from './lib/tts';
 import type {
+  AdminLearnerSnapshot,
   AppView,
   AuthRole,
   LevelData,
+  LiveActivity,
   MistakeRecord,
   PersistedUserState,
   QuizAttempt,
   QuizQuestion,
+  UserProfile,
 } from './types';
 
 function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+
   const [state, setState] = useState<PersistedUserState>(() => loadState());
-  const [role, setRole] = useState<AuthRole>('none');
   const [view, setView] = useState<AppView>('dashboard');
   const [selectedLevelId, setSelectedLevelId] = useState<number>(1);
-  const skipNextSaveRef = useRef(false);
 
-  // Persist to localStorage on every local state update
-  useEffect(() => {
-    if (skipNextSaveRef.current) {
-      skipNextSaveRef.current = false;
-      return;
-    }
-    saveState(state);
-  }, [state]);
+  // Admin real-time learner list
+  const [learners, setLearners] = useState<AdminLearnerSnapshot[]>([]);
+  const [selectedLearnerId, setSelectedLearnerId] = useState<string | null>(null);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
 
-  // Real-time sync across tabs in the same browser & refresh when returning to tab
-  useEffect(() => {
-    const syncFromStorage = () => {
-      const fresh = loadState();
-      skipNextSaveRef.current = true;
-      setState(fresh);
-    };
+  const activityTimerRef = useRef<number | null>(null);
+  const latestActivityRef = useRef<LiveActivity | null>(null);
+  const hydratedUserIdRef = useRef<string | null>(null);
 
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) {
-        syncFromStorage();
-      }
-    };
+  const role: AuthRole = !session || !profile ? 'none' : profile.role === 'admin' ? 'admin' : 'user';
+  const currentUserId = session?.user.id ?? null;
 
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        syncFromStorage();
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, []);
-
-  const refreshFromStorage = useCallback(() => {
-    const fresh = loadState();
-    skipNextSaveRef.current = true;
-    setState(fresh);
-  }, []);
-
-  // Sync dark mode class on <html>
+  // Keep dark mode class synced on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (state.darkMode) {
@@ -87,28 +72,236 @@ function App() {
     }
   }, [state.darkMode]);
 
-  const updateLearnerState = useCallback(
-    (updater: (prev: PersistedUserState) => PersistedUserState) => {
-      setState((prev) => touchUserActivity(updater(prev)));
+  // Local cache for fast boot & offline resilience
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+
+  // Bootstrap & listen to Supabase Auth state
+  useEffect(() => {
+    let mounted = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setSession(data.session ?? null);
+      if (!data.session) {
+        setAuthLoading(false);
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession ?? null);
+      if (!nextSession) {
+        setProfile(null);
+        setLearners([]);
+        setSelectedLearnerId(null);
+        setView('dashboard');
+        hydratedUserIdRef.current = null;
+        setAuthLoading(false);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Load profile + own cloud progress once authenticated
+  useEffect(() => {
+    if (!currentUserId) return;
+    if (hydratedUserIdRef.current === currentUserId) return;
+
+    let cancelled = false;
+    setAuthLoading(true);
+
+    (async () => {
+      const [loadedProfile, loadedProgress] = await Promise.all([
+        fetchUserProfile(currentUserId),
+        fetchOwnProgress(currentUserId),
+      ]);
+      if (cancelled) return;
+
+      hydratedUserIdRef.current = currentUserId;
+
+      if (loadedProfile) {
+        setProfile(loadedProfile);
+        if (loadedProfile.role === 'admin') {
+          setView('admin');
+        }
+      } else {
+        setProfile({
+          userId: currentUserId,
+          email: session?.user.email ?? null,
+          displayName: session?.user.email?.split('@')[0] ?? 'Leerling',
+          role: 'learner',
+        });
+      }
+
+      if (loadedProgress) {
+        setState(loadedProgress.state);
+        latestActivityRef.current = loadedProgress.liveActivity;
+        setSyncStatus('synced');
+      } else {
+        // Initialize fresh cloud row (preserving theme preference)
+        const initial = createInitialState();
+        setState((prev) => {
+          const next = { ...initial, darkMode: prev.darkMode };
+          void upsertLearnerProgress(currentUserId, next, null);
+          return next;
+        });
+        setSyncStatus('synced');
+      }
+
+      setAuthLoading(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId, session?.user.email]);
+
+  const loadAdminLearners = useCallback(async () => {
+    setAdminLoading(true);
+    const list = await fetchAllLearnersForAdmin();
+    setLearners(list);
+    setSelectedLearnerId((prev) => {
+      if (prev && list.some((l) => l.userId === prev)) return prev;
+      const firstLearner = list.find((l) => l.role === 'learner');
+      return firstLearner?.userId ?? list[0]?.userId ?? null;
+    });
+    setAdminLoading(false);
+  }, []);
+
+  // Subscribe to Supabase Realtime for instant phone -> PC updates
+  useEffect(() => {
+    if (!currentUserId || !profile) return;
+
+    if (profile.role === 'admin') {
+      void fetchAllLearnersForAdmin().then((list) => {
+        setLearners(list);
+        setSelectedLearnerId((prev) => {
+          if (prev && list.some((l) => l.userId === prev)) return prev;
+          const firstLearner = list.find((l) => l.role === 'learner');
+          return firstLearner?.userId ?? list[0]?.userId ?? null;
+        });
+      });
+    }
+
+    const channel = supabase
+      .channel(`shifa-sync-${currentUserId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'learner_progress' },
+        (payload) => {
+          if (profile.role === 'admin') {
+            void loadAdminLearners();
+          }
+          const changedUserId = (payload.new as { user_id?: string } | null)?.user_id;
+          if (changedUserId === currentUserId) {
+            void fetchOwnProgress(currentUserId).then((res) => {
+              if (res) {
+                setState((prev) => ({
+                  ...res.state,
+                  darkMode: prev.darkMode,
+                }));
+              }
+            });
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        () => {
+          if (profile.role === 'admin') {
+            void loadAdminLearners();
+          }
+        }
+      )
+      .subscribe((status) => {
+        setRealtimeConnected(status === 'SUBSCRIBED');
+      });
+
+    return () => {
+      setRealtimeConnected(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [currentUserId, profile, loadAdminLearners]);
+
+  // Persist helper for any learner state change -> syncs immediately to Supabase
+  const persistStateToCloud = useCallback(
+    (targetUserId: string, nextState: PersistedUserState, activity?: LiveActivity | null) => {
+      setSyncStatus('syncing');
+      void upsertLearnerProgress(targetUserId, nextState, activity).then((res) => {
+        setSyncStatus(res.ok ? 'synced' : 'error');
+      });
     },
     []
   );
 
-  const handleLogin = (loggedInRole: Exclude<AuthRole, 'none'>) => {
-    setRole(loggedInRole);
-    if (loggedInRole === 'admin') {
-      refreshFromStorage();
-      setView('admin');
-    } else {
-      setState((prev) => touchUserActivity(prev));
-      setView('dashboard');
-    }
-  };
+  const updateLearnerState = useCallback(
+    (updater: (prev: PersistedUserState) => PersistedUserState) => {
+      setState((prev) => {
+        const next = touchUserActivity(updater(prev));
+        if (currentUserId) {
+          persistStateToCloud(currentUserId, next, latestActivityRef.current);
+        }
+        return next;
+      });
+    },
+    [currentUserId, persistStateToCloud]
+  );
 
-  const handleLogout = () => {
+  // Debounced live-activity reporting (flashcard index, quiz question, tab)
+  const reportLiveActivity = useCallback(
+    (activity: LiveActivity) => {
+      latestActivityRef.current = activity;
+      if (!currentUserId) return;
+
+      if (activityTimerRef.current !== null) {
+        window.clearTimeout(activityTimerRef.current);
+      }
+      activityTimerRef.current = window.setTimeout(() => {
+        setSyncStatus('syncing');
+        void updateLiveActivityOnly(currentUserId, activity)
+          .then(() => setSyncStatus('synced'))
+          .catch(() => setSyncStatus('error'));
+      }, 300);
+    },
+    [currentUserId]
+  );
+
+  // Report top-level views (dashboard, mistakes, profile)
+  useEffect(() => {
+    if (!currentUserId || role === 'none') return;
+    if (view === 'dashboard') {
+      reportLiveActivity({
+        view: 'dashboard',
+        detail: 'Bekijkt het lessoverzicht',
+        updatedAt: new Date().toISOString(),
+      });
+    } else if (view === 'mistakes') {
+      const openCount = state.mistakesLog.filter((m) => !m.resolved).length;
+      reportLiveActivity({
+        view: 'mistakes',
+        mode: 'mistakes',
+        detail: `Fouten oefenen (${openCount} open)`,
+        updatedAt: new Date().toISOString(),
+      });
+    } else if (view === 'profile') {
+      reportLiveActivity({
+        view: 'profile',
+        detail: 'Bekijkt voortgang & badges',
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, currentUserId, role]);
+
+  const handleLogout = async () => {
     stopSpeaking();
-    setRole('none');
-    setView('dashboard');
+    await supabase.auth.signOut();
   };
 
   const handleToggleDarkMode = () => {
@@ -116,11 +309,11 @@ function App() {
   };
 
   const handleChangeSpeechRate = (rate: number) => {
-    setState((prev) => ({ ...prev, speechRate: rate }));
+    updateLearnerState((prev) => ({ ...prev, speechRate: rate }));
   };
 
   const handleToggleQuizTransliteration = () => {
-    setState((prev) => ({
+    updateLearnerState((prev) => ({
       ...prev,
       showTransliterationInQuiz: !prev.showTransliterationInQuiz,
     }));
@@ -228,13 +421,33 @@ function App() {
     }));
   };
 
-  // Admin controls
+  // Admin mutation helper — updates the SELECTED learner's row directly in Supabase
+  const activeAdminLearner =
+    learners.find((l) => l.userId === selectedLearnerId) ?? learners[0] ?? null;
+
+  const updateAdminTargetLearner = (
+    updater: (prev: PersistedUserState) => PersistedUserState
+  ) => {
+    const targetId = activeAdminLearner?.userId ?? currentUserId;
+    if (!targetId) return;
+    const baseState = activeAdminLearner?.state ?? state;
+    const nextState = updater(baseState);
+
+    setLearners((prev) =>
+      prev.map((l) => (l.userId === targetId ? { ...l, state: nextState } : l))
+    );
+    if (targetId === currentUserId) {
+      setState(nextState);
+    }
+    persistStateToCloud(targetId, nextState, activeAdminLearner?.liveActivity);
+  };
+
   const handleToggleDemoUnlockAll = () => {
-    setState((prev) => ({ ...prev, demoUnlockAll: !prev.demoUnlockAll }));
+    updateAdminTargetLearner((prev) => ({ ...prev, demoUnlockAll: !prev.demoUnlockAll }));
   };
 
   const handleToggleLevelManualUnlock = (levelId: number) => {
-    setState((prev) => {
+    updateAdminTargetLearner((prev) => {
       const exists = prev.manuallyUnlockedLevels.includes(levelId);
       return {
         ...prev,
@@ -246,7 +459,7 @@ function App() {
   };
 
   const handleAdvanceWeek = () => {
-    setState((prev) => {
+    updateAdminTargetLearner((prev) => {
       const shifted = new Date(
         new Date(prev.programStartDate).getTime() - 7 * 24 * 60 * 60 * 1000
       );
@@ -255,7 +468,7 @@ function App() {
   };
 
   const handleResetSchedule = () => {
-    setState((prev) => ({
+    updateAdminTargetLearner((prev) => ({
       ...prev,
       programStartDate: new Date().toISOString(),
       demoUnlockAll: false,
@@ -264,16 +477,18 @@ function App() {
   };
 
   const handleClearMistakes = () => {
-    setState((prev) => ({ ...prev, mistakesLog: [] }));
+    updateAdminTargetLearner((prev) => ({ ...prev, mistakesLog: [] }));
   };
 
   const handleResetAllProgress = () => {
-    const fresh = createInitialState();
-    setState({ ...fresh, darkMode: state.darkMode });
+    updateAdminTargetLearner((prev) => ({
+      ...createInitialState(),
+      darkMode: prev.darkMode,
+    }));
   };
 
   const handleImportState = (imported: PersistedUserState) => {
-    setState({
+    updateAdminTargetLearner(() => ({
       ...createInitialState(),
       ...imported,
       version: STATE_VERSION,
@@ -288,16 +503,24 @@ function App() {
         : [],
       quizHistory: Array.isArray(imported.quizHistory) ? imported.quizHistory : [],
       mistakesLog: Array.isArray(imported.mistakesLog) ? imported.mistakesLog : [],
-    });
+    }));
   };
 
   const unresolvedMistakesCount = state.mistakesLog.filter((m) => !m.resolved).length;
   const selectedLevel = getLevelById(selectedLevelId) ?? LEVELS[0];
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-ivory dark:bg-[#091410] text-emerald-800 dark:text-amber-300 gap-3">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="text-sm font-semibold">Beveiligde verbinding laden...</p>
+      </div>
+    );
+  }
+
   if (role === 'none') {
     return (
-      <PinLogin
-        onLogin={handleLogin}
+      <AuthScreen
         darkMode={state.darkMode}
         onToggleDarkMode={handleToggleDarkMode}
       />
@@ -311,17 +534,19 @@ function App() {
       onNavigate={(nextView) => {
         stopSpeaking();
         setView(nextView);
+        if (nextView === 'admin' && role === 'admin') {
+          void loadAdminLearners();
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
       state={state}
+      userEmail={profile?.email ?? null}
+      syncStatus={syncStatus}
       unresolvedMistakesCount={unresolvedMistakesCount}
       onToggleDarkMode={handleToggleDarkMode}
       onChangeSpeechRate={handleChangeSpeechRate}
-      onLogout={handleLogout}
-      onElevateToAdmin={() => {
-        refreshFromStorage();
-        setRole('admin');
-        setView('admin');
+      onLogout={() => {
+        void handleLogout();
       }}
     >
       {view === 'dashboard' && (
@@ -344,6 +569,7 @@ function App() {
           onBack={() => setView('dashboard')}
           onToggleLearned={handleToggleLearnedPhrase}
           onStartQuiz={() => setView('quiz')}
+          onActivityChange={reportLiveActivity}
         />
       )}
 
@@ -355,6 +581,7 @@ function App() {
           onComplete={handleCompleteQuiz}
           onExit={() => setView('dashboard')}
           onBackToLevel={() => setView('level')}
+          onActivityChange={reportLiveActivity}
         />
       )}
 
@@ -378,8 +605,15 @@ function App() {
 
       {view === 'admin' && role === 'admin' && (
         <AdminDashboard
-          state={state}
-          onRefresh={refreshFromStorage}
+          learners={learners}
+          selectedUserId={activeAdminLearner?.userId ?? null}
+          onSelectLearner={(userId) => setSelectedLearnerId(userId)}
+          realtimeConnected={realtimeConnected}
+          loading={adminLoading}
+          state={activeAdminLearner?.state ?? state}
+          onRefresh={() => {
+            void loadAdminLearners();
+          }}
           onImportState={handleImportState}
           onToggleDemoUnlockAll={handleToggleDemoUnlockAll}
           onToggleLevelManualUnlock={handleToggleLevelManualUnlock}

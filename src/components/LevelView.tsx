@@ -16,7 +16,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { speakArabic, stopSpeaking } from '../lib/tts';
-import type { LevelData, MiniDialogue, PhraseItem } from '../types';
+import type { LevelData, LiveActivity, MiniDialogue, PhraseItem } from '../types';
 import { SpeakerButton } from './SpeakerButton';
 
 interface LevelViewProps {
@@ -27,6 +27,7 @@ interface LevelViewProps {
   onBack: () => void;
   onToggleLearned: (phraseId: string) => void;
   onStartQuiz: () => void;
+  onActivityChange?: (activity: LiveActivity) => void;
 }
 
 type StudyTab = 'flashcards' | 'list' | 'numbers' | 'dialogues';
@@ -57,6 +58,7 @@ export const LevelView: React.FC<LevelViewProps> = ({
   onBack,
   onToggleLearned,
   onStartQuiz,
+  onActivityChange,
 }) => {
   const [tab, setTab] = useState<StudyTab>(
     level.dialogues && level.dialogues.length > 0 ? 'dialogues' : 'flashcards'
@@ -74,6 +76,26 @@ export const LevelView: React.FC<LevelViewProps> = ({
   const learnedCount = level.phrases.filter((p) =>
     learnedPhraseIds.includes(p.id)
   ).length;
+
+  useEffect(() => {
+    if (!onActivityChange) return;
+    const modeLabels: Record<StudyTab, string> = {
+      flashcards: `Flashcard ${cardIndex + 1}/${level.phrases.length}`,
+      list: `Overzicht (${learnedCount}/${level.phrases.length} geleerd)`,
+      numbers: 'Getallen 1–20 oefenen',
+      dialogues: 'Mini-dialogen oefenen',
+    };
+    onActivityChange({
+      view: 'level',
+      levelId: level.id,
+      levelTitle: level.title,
+      mode: tab,
+      detail: `Level ${level.id}: ${modeLabels[tab]}`,
+      currentIndex: tab === 'flashcards' ? cardIndex + 1 : learnedCount,
+      totalCount: level.phrases.length,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [onActivityChange, level.id, level.title, level.phrases.length, tab, cardIndex, learnedCount]);
 
   const goPrev = useCallback(() => {
     setFlipped(false);
